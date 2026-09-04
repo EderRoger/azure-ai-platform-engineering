@@ -20,3 +20,8 @@ variable "tenant_id" {
   type        = string
   description = "Your Azure AD Tenant ID."
 }
+
+variable "subscription_id" {
+  type        = string
+  description = "Your Azure Subscription ID."
+}

@@ -28,6 +28,12 @@ resource "azurerm_private_dns_zone" "dns_dfs" {
   resource_group_name = var.resource_group_name
 }
 
+resource "azurerm_private_dns_zone" "dns_kv" {
+  name                = "privatelink.vaultcore.azure.net"
+  resource_group_name = var.resource_group_name
+}
+
+# 4. Private DNS Zone for Data Lake (DFS) Link
 resource "azurerm_private_dns_zone_virtual_network_link" "dns_dfs_link" {
   name                  = "link-dfs-vnet"
   resource_group_name   = var.resource_group_name
@@ -35,12 +41,7 @@ resource "azurerm_private_dns_zone_virtual_network_link" "dns_dfs_link" {
   virtual_network_id    = azurerm_virtual_network.vnet.id
 }
 
-# 5. Private DNS Zone for Key Vault
-resource "azurerm_private_dns_zone" "dns_kv" {
-  name                = "privatelink.vaultcore.azure.net"
-  resource_group_name = var.resource_group_name
-}
-
+# 5. Private DNS Zone for Key Vault Link
 resource "azurerm_private_dns_zone_virtual_network_link" "dns_kv_link" {
   name                  = "link-kv-vnet"
   resource_group_name   = var.resource_group_name

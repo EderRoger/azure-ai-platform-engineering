@@ -7,15 +7,16 @@ resource "azurerm_user_assigned_identity" "platform_identity" {
 
 # 2. Azure Key Vault
 resource "azurerm_key_vault" "kv" {
-  name                        = var.key_vault_name
-  location                    = var.location
-  resource_group_name         = var.resource_group_name
-  tenant_id                   = var.tenant_id
-  sku_name                    = "standard"
-  enable_rbac_authorization   = true
-  public_network_access_enabled = false # Blocked from public internet
-  purge_protection_enabled      = false # kept false for dev/test environments, enable in prod
-  soft_delete_retention_days    = 7 # kept the minimum for dev/test environments, increase in prod
+  name                          = var.key_vault_name
+  location                      = var.location
+  resource_group_name           = var.resource_group_name
+  tenant_id                     = var.tenant_id
+  sku_name                      = "standard"
+  rbac_authorization_enabled    = true  # Correct v4.x syntax
+  public_network_access_enabled = false
+
+  purge_protection_enabled      = false
+  soft_delete_retention_days    = 7
 }
 
 # 3. Private Endpoint for Key Vault

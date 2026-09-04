@@ -21,7 +21,7 @@ module "identity_security" {
   resource_group_name = azurerm_resource_group.rg.name
   location            = azurerm_resource_group.rg.location
   identity_name       = "id-ai-platform-dev"
-  key_vault_name      = "kv-aiplatform-${var.environment}-01"
+  key_vault_name      = "kv-aiplatform-${var.environment}-8a4e86"
   tenant_id           = var.tenant_id
   subnet_id           = module.networking.endpoints_subnet_id
   dns_zone_kv_id      = module.networking.dns_zone_kv_id
