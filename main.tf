@@ -36,3 +36,49 @@ module "data_lake" {
   subnet_id            = module.networking.endpoints_subnet_id
   dns_zone_dfs_id      = module.networking.dns_zone_dfs_id
 }
+
+ # 5. Data Processing Module
+module "data_factory" {
+  source              = "./modules/data_factory"
+  resource_group_name = azurerm_resource_group.rg.name
+  location            = azurerm_resource_group.rg.location
+  adf_name            = "adf-enterprise-ai-${var.environment}-01"
+
+  # Cross-Module Dependency: Passes the Data Lake ID into ADF
+  data_lake_id        = module.data_lake.storage_account_id
+}
+
+# 6. RBAC Assignment: Grant ADF read/write access to the Data Lake
+resource "azurerm_role_assignment" "adf_to_datalake" {
+  scope                = module.data_lake.storage_account_id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = module.data_factory.adf_principal_id
+}
+
+# 7. Automate the Managed Private Endpoint Approval
+resource "null_resource" "approve_mpe" {
+  # Wait for the Data Factory module (and the MPE) to be fully created
+  depends_on = [module.data_factory]
+
+  # This block executes a local Azure CLI script using your existing login
+  provisioner "local-exec" {
+    interpreter = ["bash", "-c"]
+    command = <<EOT
+      echo "Searching for pending private endpoint connections..."
+
+      # Fetch the dynamic Resource ID of the pending connection on the Storage Account
+      CONNECTION_ID=$(az network private-endpoint-connection list \
+        --id ${module.data_lake.storage_account_id} \
+        --query "[?properties.privateLinkServiceConnectionState.status=='Pending'].id" -o tsv)
+
+      if [ -n "$CONNECTION_ID" ]; then
+        echo "Approving connection: $CONNECTION_ID"
+        az network private-endpoint-connection approve \
+          --id "$CONNECTION_ID" \
+          --description "Auto-approved via Terraform local-exec"
+      else
+        echo "No pending connections found. It may already be approved."
+      fi
+    EOT
+  }
+}
