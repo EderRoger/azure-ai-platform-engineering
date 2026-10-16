@@ -82,3 +82,31 @@ resource "null_resource" "approve_mpe" {
     EOT
   }
 }
+
+# 8. Deploy AI Foundations
+module "ai_foundations" {
+  source              = "./modules/ai_foundations"
+  resource_group_name = azurerm_resource_group.rg.name
+  location            = azurerm_resource_group.rg.location
+  openai_name         = "oai-enterprise-${var.environment}-01"
+  search_name         = "srch-enterprise-${var.environment}-01"
+  
+  # Networking links
+  subnet_id          = module.networking.endpoints_subnet_id
+  dns_zone_openai_id = module.networking.dns_zone_openai_id
+  dns_zone_search_id = module.networking.dns_zone_search_id
+}
+
+# 9. RBAC: Allow the Q1 Identity to use the OpenAI Model
+resource "azurerm_role_assignment" "id_to_openai" {
+  scope                = module.ai_foundations.openai_id
+  role_definition_name = "Cognitive Services OpenAI User"
+  principal_id         = module.identity_security.identity_principal_id # Make sure this is exported from Q1
+}
+
+# 10. RBAC: Allow the Q1 Identity to manage Search Data
+resource "azurerm_role_assignment" "id_to_search" {
+  scope                = module.ai_foundations.search_id
+  role_definition_name = "Search Index Data Contributor"
+  principal_id         = module.identity_security.identity_principal_id
+}

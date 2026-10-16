@@ -48,3 +48,29 @@ resource "azurerm_private_dns_zone_virtual_network_link" "dns_kv_link" {
   private_dns_zone_name = azurerm_private_dns_zone.dns_kv.name
   virtual_network_id    = azurerm_virtual_network.vnet.id
 }
+
+# 6. Private DNS Zone for Azure OpenAI
+resource "azurerm_private_dns_zone" "dns_openai" {
+  name                = "privatelink.openai.azure.com"
+  resource_group_name = var.resource_group_name
+}
+
+resource "azurerm_private_dns_zone_virtual_network_link" "dns_openai_link" {
+  name                  = "link-openai-vnet"
+  resource_group_name   = var.resource_group_name
+  private_dns_zone_name = azurerm_private_dns_zone.dns_openai.name
+  virtual_network_id    = azurerm_virtual_network.vnet.id
+}
+
+# 7. Private DNS Zone for AI Search
+resource "azurerm_private_dns_zone" "dns_search" {
+  name                = "privatelink.search.windows.net"
+  resource_group_name = var.resource_group_name
+}
+
+resource "azurerm_private_dns_zone_virtual_network_link" "dns_search_link" {
+  name                  = "link-search-vnet"
+  resource_group_name   = var.resource_group_name
+  private_dns_zone_name = azurerm_private_dns_zone.dns_search.name
+  virtual_network_id    = azurerm_virtual_network.vnet.id
+}
