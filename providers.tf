@@ -6,7 +6,16 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 4.0"
     }
+    azapi = {
+      source  = "Azure/azapi"
+      version = "~> 2.0"
+    }
   }
+
+}
+
+provider "azapi" {
+  subscription_id = var.subscription_id
 }
 
 # This is the block Terraform is complaining about!

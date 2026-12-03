@@ -6,11 +6,11 @@ resource "azurerm_resource_group" "rg" {
 
 # 2. Networking Module
 module "networking" {
-  source                 = "./modules/networking"
-  resource_group_name    = azurerm_resource_group.rg.name
-  location               = azurerm_resource_group.rg.location
-  vnet_name              = "vnet-landingzone-dev"
-  vnet_address_space     = "10.0.0.0/16"
+  source                  = "./modules/networking"
+  resource_group_name     = azurerm_resource_group.rg.name
+  location                = azurerm_resource_group.rg.location
+  vnet_name               = "vnet-landingzone-dev"
+  vnet_address_space      = "10.0.0.0/16"
   subnet_endpoints_prefix = "10.0.1.0/24"
   subnet_compute_prefix   = "10.0.2.0/24"
 }
@@ -37,7 +37,7 @@ module "data_lake" {
   dns_zone_dfs_id      = module.networking.dns_zone_dfs_id
 }
 
- # 5. Data Processing Module
+# 5. Data Processing Module
 module "data_factory" {
   source              = "./modules/data_factory"
   resource_group_name = azurerm_resource_group.rg.name
@@ -45,7 +45,7 @@ module "data_factory" {
   adf_name            = "adf-enterprise-ai-${var.environment}-01"
 
   # Cross-Module Dependency: Passes the Data Lake ID into ADF
-  data_lake_id        = module.data_lake.storage_account_id
+  data_lake_id = module.data_lake.storage_account_id
 }
 
 # 6. RBAC Assignment: Grant ADF read/write access to the Data Lake
@@ -63,7 +63,7 @@ resource "null_resource" "approve_mpe" {
   # This block executes a local Azure CLI script using your existing login
   provisioner "local-exec" {
     interpreter = ["bash", "-c"]
-    command = <<EOT
+    command     = <<EOT
       echo "Searching for pending private endpoint connections..."
 
       # Fetch the dynamic Resource ID of the pending connection on the Storage Account
@@ -90,7 +90,7 @@ module "ai_foundations" {
   location            = azurerm_resource_group.rg.location
   openai_name         = "oai-enterprise-${var.environment}-01"
   search_name         = "srch-enterprise-${var.environment}-01"
-  
+
   # Networking links
   subnet_id          = module.networking.endpoints_subnet_id
   dns_zone_openai_id = module.networking.dns_zone_openai_id
@@ -109,4 +109,18 @@ resource "azurerm_role_assignment" "id_to_search" {
   scope                = module.ai_foundations.search_id
   role_definition_name = "Search Index Data Contributor"
   principal_id         = module.identity_security.identity_principal_id
+}
+
+# 11. Deploy Quarter 4: AI Agent Orchestration
+module "ai_agents" {
+  source              = "./modules/ai_agents"
+  resource_group_name = azurerm_resource_group.rg.name
+  location            = azurerm_resource_group.rg.location
+  foundry_name        = "aif-enterprise-${var.environment}-01"
+
+  endpoints_subnet_id = module.networking.endpoints_subnet_id
+  agents_subnet_id    = module.networking.subnet_agents_id
+  dns_zone_foundry_id = module.networking.dns_zone_foundry_id
+  dns_zone_cosmos_id  = module.networking.dns_zone_cosmos_id
+  data_lake_id        = module.data_lake.data_lake_id
 }
