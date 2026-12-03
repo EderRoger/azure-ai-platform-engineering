@@ -76,9 +76,9 @@ This repository deploys a production-grade, **Zero-Trust Azure AI & Data Landing
 
 ### Interactive Architecture Diagram
 
-[![Zero-Trust Azure AI Landing Zone Architecture](./architecture.png)](https://EderRogergithub.io/azure-ai-platform-engineering/azure_ai_landing_zone_diagram.html)
+[![Zero-Trust Azure AI Landing Zone Architecture](./architecture.png)](https://EderRogergithub.io/azure-ai-platform-engineering/zero_trust_azure_ai_data_landing_zone_eastus2.html)
 
-> **Explore interactively:** [Open the Live Architecture Diagram](https://EderRoger.github.io/azure-ai-platform-engineering/azure_ai_landing_zone_diagram.html) to inspect Terraform resources, network isolation rules, RBAC assignments, and toggle the **Future: APIM AI Gateway** layer. *(Alternatively, download and open `azure_ai_landing_zone_diagram.html` locally in any browser.)*
+> **Explore interactively:** [Open the Live Architecture Diagram](https://EderRoger.github.io/azure-ai-platform-engineering/zero_trust_azure_ai_data_landing_zone_eastus2.html) to inspect Terraform resources, network isolation rules, RBAC assignments, and toggle the **Future: APIM AI Gateway** layer. *(Alternatively, download and open `azure_ai_landing_zone_diagram.html` locally in any browser.)*
 
 ---
 
