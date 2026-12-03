@@ -69,3 +69,44 @@ The standard deployment process follows the core Terraform CLI workflow. Execute
 Because this is a strict zero-trust, private environment, standard public internet testing will fail (403 Forbidden). To validate the deployments:
 1. **Data Plane Validation:** Use the Data Factory Studio (backed by the Managed VNet Integration Runtime) to natively browse the secure Data Lake container.
 2. **AI Guardrail Validation:** Temporarily whitelist your client IP address in the Azure Portal's OpenAI Networking settings, navigate to the **Azure AI Foundry** (`oai.azure.com`), and inject a Jailbreak prompt into the Chat Playground. The prompt shield will intercept and block the request, returning a Content Filtering error. *Ensure you remove your IP from the firewall after testing to restore the strict security posture.*
+
+## Architecture Overview
+
+This repository deploys a production-grade, **Zero-Trust Azure AI & Data Landing Zone** using modular Terraform (`AzureRM v4.x` and `AzAPI`). Every PaaS service is isolated behind Azure Private Endpoints with public network access disabled, and all service-to-service communication uses Managed Identities and least-privilege RBAC—eliminating static keys and connection strings.
+
+### Interactive Architecture Diagram
+
+[![Zero-Trust Azure AI Landing Zone Architecture](./architecture.png)](https://EderRogergithub.io/<repo-name>/azure_ai_landing_zone_diagram.html)
+
+> **Explore interactively:** [Open the Live Architecture Diagram](https://EderRoger.github.io/<repo-name>/azure_ai_landing_zone_diagram.html) to inspect Terraform resources, network isolation rules, RBAC assignments, and toggle the **Future: APIM AI Gateway** layer. *(Alternatively, download and open `azure_ai_landing_zone_diagram.html` locally in any browser.)*
+
+---
+
+### Phased Architecture Breakdown
+
+| Phase | Domain | Core Components | Security & Isolation Posture |
+| :--- | :--- | :--- | :--- |
+| **Q1** | **Secure Foundation** | Virtual Network (`10.0.0.0/16`), Dedicated Subnets, Private DNS Zones, ADLS Gen2, Azure Key Vault, Managed Identities | Public network access disabled on all storage/vaults; Private Link + Private DNS resolution (`privatelink.*`). |
+| **Q2** | **Data Processing & Integration** | Azure Data Factory (ADF) in a Managed VNet, Managed Private Endpoints | Zero public internet traversal for data movement; strictly scoped RBAC for ADLS Gen2 and Key Vault access. |
+| **Q3** | **Enterprise AI Foundations** | Azure OpenAI (`gpt-4o`), Azure AI Search, Azure AI Content Safety | Private Endpoints for OpenAI & Search; infrastructure-level Responsible AI (RAI) guardrails and Prompt Shields blocking jailbreaks and indirect prompt injections. |
+| **Q4** | **Autonomous Agentic Workflows** | Azure AI Foundry Hub (`azurerm_cognitive_account`), Agent Capability Host (`AzAPI`), Azure Cosmos DB (Agent Memory) | VNet-injected Agent compute via delegated `snet-agents` subnet (`Microsoft.App/environments`); Cosmos DB local authentication disabled; data-plane RBAC (`Cosmos DB Built-in Data Contributor`) and `Storage Blob Data Contributor` assigned to the Foundry Managed Identity. |
+
+---
+
+### Key Zero-Trust & Engineering Highlights
+
+* **Zero Public Exposure:** All data, search, model, and state layers (`ADLS Gen2`, `Key Vault`, `Azure OpenAI`, `AI Search`, `AI Foundry`, `Cosmos DB`) operate strictly over Azure Private Link with dedicated Private DNS Zones linked to the core VNet.
+* **Identity-First Access (No Keys):** Local authentication is disabled on Cosmos DB and storage layers. Service-to-service authentication relies exclusively on System-Assigned Managed Identities and least-privilege control-plane and data-plane RBAC.
+* **VNet-Injected AI Agents (AzAPI):** Uses the `Azure/azapi` provider (`Microsoft.CognitiveServices/accounts/capabilityHosts@2025-04-01-preview`) to inject the Foundry Agent Capability Host (`default`) directly into the delegated `snet-agents` subnet (`10.0.3.0/24`).
+* **Regional Deployment Requirement:** Because the VNet-injected AI Agent Capability Host is a preview capability, the landing zone targets **`eastus2`** (with `Microsoft.App` and `Microsoft.ContainerService` resource providers registered on the subscription).
+
+---
+
+### Future Roadmap: GenAI Gateway (Azure APIM)
+
+To support multi-tenant enterprise consumption without exposing AI Foundry endpoints directly to client applications, the next architectural phase introduces **Azure API Management (APIM)** in a dedicated VNet subnet (`snet-apim`) to provide:
+
+* **Identity Brokering:** OAuth2/Entra ID authentication at the gateway with Managed Identity routing to backend AI services.
+* **Token-Aware Rate Limiting:** Throttling per consumer/application based on LLM token consumption (`azure-openai-token-limit`).
+* **Smart Load Balancing & Failover:** Multi-region routing to mitigate quota exhaustion (`429` errors).
+* **Semantic Caching & Centralized Auditing:** Redis-backed prompt caching and unified prompt/completion logging to Log Analytics or Event Hubs.

@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zero-Trust Azure AI Data Landing Zone (eastus2)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Subtle dark cloud-architecture dot grid */
+    .canvas-grid {
+      background-color: #0b1120;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+    /* Interactive architecture node styling */
+    .arch-node {
+      transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+                  box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+                  border-color 0.2s ease;
+      cursor: pointer;
+    }
+    .arch-node:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(96, 165, 250, 0.35);
+    }
+    .arch-node.selected {
+      box-shadow: 0 0 0 2px #3b82f6, 0 0 24px -4px rgba(59, 130, 246, 0.45);
+      border-color: #60a5fa !important;
+    }
+    .arrow-path {
+      transition: opacity 0.22s ease, stroke-width 0.18s ease;
+    }
+    .arrow-label-group {
+      transition: opacity 0.22s ease;
+    }
+    /* Smooth slide-in inspector */
+    #inspector-drawer {
+      transition: transform 0.26s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.22s ease;
+    }
+    #inspector-drawer.closed {
+      transform: translateX(100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    /* Custom dark scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden antialiased selection:bg-blue-500/30 selection:text-blue-200">
+
+  <!-- ==================== TOP HEADER (ONLY ONE INTERACTIVE CONTROL) ==================== -->
+  <header class="bg-[#0f172a]/95 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40">
+    <div class="max-w-[1640px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <!-- Title & Architecture Metadata -->
+      <div class="flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-950/60 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-50 tracking-tight leading-tight">
+            Zero-Trust Azure AI Data Landing Zone (eastus2)
+          </h1>
+          <p class="text-xs text-slate-400 font-medium mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span>Terraform (AzureRM v4.x + AzAPI)</span>
+            <span class="text-slate-600">•</span>
+            <span class="font-mono text-slate-300">rg-enterprise-ai-dev</span>
+            <span class="text-slate-600">•</span>
+            <span class="inline-flex items-center gap-1 text-emerald-400 font-semibold">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+              Public Network Access Disabled Everywhere
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Single Interactive Control: Show Future APIM AI Gateway Toggle -->
+      <div class="flex items-center">
+        <label class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 hover:border-amber-400/60 cursor-pointer select-none transition">
+          <input type="checkbox" id="toggle-apim" class="sr-only peer" />
+          <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:bg-amber-500 relative transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+          <span class="text-xs font-semibold text-amber-200">Show Future: APIM AI Gateway</span>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN DIAGRAM CANVAS ==================== -->
+  <main class="flex-1 canvas-grid p-4 sm:p-6 lg:p-8 overflow-x-auto relative">
+    <div id="diagram-container" class="relative min-w-[1060px] max-w-[1440px] mx-auto pb-4">
+
+      <!-- DYNAMIC SVG OVERLAY FOR ARROWS -->
+      <svg id="diagram-arrows" class="absolute inset-0 w-full h-full pointer-events-none z-20 overflow-visible">
+        <defs>
+          <!-- Blue Arrowhead (Private Link) -->
+          <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#3b82f6" />
+          </marker>
+          <!-- Purple Arrowhead (VNet Injection) -->
+          <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#a855f7" />
+          </marker>
+          <!-- Emerald Arrowhead (Managed Identity / RBAC) -->
+          <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#10b981" />
+          </marker>
+          <!-- Amber Arrowhead (Future APIM Gateway) -->
+          <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#f59e0b" />
+          </marker>
+        </defs>
+        <g id="arrows-layer"></g>
+        <g id="labels-layer"></g>
+      </svg>
+
+      <!-- ==================== FUTURE EXTERNAL CLIENT LAYER (HIDDEN BY DEFAULT) ==================== -->
+      <section id="future-client-zone" class="hidden mb-8 rounded-2xl border border-dashed border-amber-500/40 bg-amber-500/[0.04] p-4 relative z-10">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              Future Gateway Ingress
+            </span>
+            <span class="text-xs font-medium text-amber-200/90">
+              Zero Direct Client Access to AI Services — All requests brokered through Azure APIM in <span class="font-mono text-amber-300">snet-apim</span>
+            </span>
+          </div>
+        </div>
+        <div class="grid grid-cols-12 gap-6 items-center">
+          <div class="col-span-5">
+            <div id="node-clients" data-node="clients" class="arch-node rounded-xl bg-[#111827] border border-amber-500/40 p-3.5 shadow-lg shadow-black/30">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-100">Enterprise Client Apps &amp; Users</div>
+                  <div class="text-[11px] text-slate-400">Internal Web Apps, Copilots, Line-of-Business APIs</div>
+                </div>
+              </div>
+              <div class="mt-2.5 flex flex-wrap gap-1.5">
+                <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-medium border border-slate-700">OAuth2 / Entra ID</span>
+                <span class="px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-300 text-[10px] font-semibold border border-rose-500/30">Direct AI Access Blocked</span>
+              </div>
+            </div>
+          </div>
+          <div class="col-span-7 text-xs text-slate-400 flex items-center gap-2 pl-4">
+            <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+            <span>Client apps authenticate with Entra ID to <span class="font-mono text-amber-300">snet-apim</span>. APIM authenticates to AI Foundry &amp; OpenAI using its System-Assigned Managed Identity over Private Link.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MAIN TWO-ZONE ARCHITECTURE GRID ==================== -->
+      <div class="grid grid-cols-12 gap-12 items-start relative z-10">
+
+        <!-- ==================== LEFT ZONE: CORE VIRTUAL NETWORK & PRIVATE DNS ==================== -->
+        <div class="col-span-5 flex flex-col gap-6">
+
+          <!-- VIRTUAL NETWORK CONTAINER -->
+          <div id="node-vnet" data-node="vnet" class="arch-node rounded-2xl border-2 border-dashed border-blue-500/40 bg-[#0f172a]/90 p-5 shadow-xl shadow-black/40">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
+              <div class="flex items-center gap-2.5">
+                <span class="px-2 py-1 rounded-lg bg-blue-500/20 border border-blue-500/40 text-blue-300 text-[11px] font-bold">VNet</span>
+                <div>
+                  <div class="text-sm font-bold text-slate-100">Core Virtual Network</div>
+                  <div class="font-mono text-[11px] text-blue-400">vnet-landingzone-dev • 10.0.0.0/16</div>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 font-mono text-[10px] text-slate-300">eastus2</span>
+            </div>
+
+            <!-- SUBNET 1: snet-endpoints -->
+            <div id="node-snet-endpoints" data-node="snet_endpoints" class="arch-node rounded-xl bg-[#111827] border border-slate-700/80 p-3.5 mb-3.5">
+              <div class="flex items-center justify-between mb-2.5">
+                <div>
+                  <div class="font-mono text-xs font-bold text-slate-100">snet-endpoints</div>
+                  <div class="text-[10px] text-slate-400">Private Endpoints Subnet • <span class="font-mono text-blue-400">10.0.1.0/24</span></div>
+                </div>
+                <span class="px-2 py-0.5 rounded-md bg-blue-500/15 border border-blue-500/30 text-[10px] font-semibold text-blue-300">6 Private Endpoints</span>
+              </div>
+              <div class="space-y-1.5">
+                <div id="pe-adls" data-node="pe_adls" class="arch-node flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#1e293b]/80 border border-slate-700 hover:border-blue-400/70 text-[11px]">
+                  <span class="font-mono font-semibold text-slate-200">pe-adls</span>
+                  <span class="text-[10px] text-blue-300 font-medium">ADLS Gen2 (dfs)</span>
+                </div>
+                <div id="pe-kv" data-node="pe_kv" class="arch-node flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#1e293b]/80 border border-slate-700 hover:border-blue-400/70 text-[11px]">
+                  <span class="font-mono font-semibold text-slate-200">pe-kv</span>
+                  <span class="text-[10px] text-blue-300 font-medium">Key Vault (vault)</span>
+                </div>
+                <div id="pe-openai" data-node="pe_openai" class="arch-node flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#1e293b]/80 border border-slate-700 hover:border-blue-400/70 text-[11px]">
+                  <span class="font-mono font-semibold text-slate-200">pe-openai</span>
+                  <span class="text-[10px] text-indigo-300 font-medium">Azure OpenAI</span>
+                </div>
+                <div id="pe-search" data-node="pe_search" class="arch-node flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#1e293b]/80 border border-slate-700 hover:border-blue-400/70 text-[11px]">
+                  <span class="font-mono font-semibold text-slate-200">pe-search</span>
+                  <span class="text-[10px] text-indigo-300 font-medium">Azure AI Search</span>
+                </div>
+                <div id="pe-foundry" data-node="pe_foundry" class="arch-node flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#1e293b]/80 border border-slate-700 hover:border-purple-400/70 text-[11px]">
+                  <span class="font-mono font-semibold text-slate-200">pe-foundry</span>
+                  <span class="text-[10px] text-purple-300 font-medium">AI Foundry Hub</span>
+                </div>
+                <div id="pe-cosmos-agent" data-node="pe_cosmos_agent" class="arch-node flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#1e293b]/80 border border-slate-700 hover:border-purple-400/70 text-[11px]">
+                  <span class="font-mono font-semibold text-slate-200">pe-cosmos-agent</span>
+                  <span class="text-[10px] text-purple-300 font-medium">Cosmos DB (Sql)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- SUBNET 2: snet-compute -->
+            <div id="node-snet-compute" data-node="snet_compute" class="arch-node rounded-xl bg-[#111827] border border-slate-700/80 p-3.5 mb-3.5">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="font-mono text-xs font-bold text-slate-100">snet-compute</div>
+                  <div class="text-[10px] text-slate-400">Compute &amp; Integration Runtimes • <span class="font-mono text-blue-400">10.0.2.0/24</span></div>
+                </div>
+                <span class="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] text-slate-300">Private</span>
+              </div>
+            </div>
+
+            <!-- SUBNET 3: snet-agents (Delegated) -->
+            <div id="node-snet-agents" data-node="snet_agents" class="arch-node rounded-xl bg-purple-950/30 border border-purple-500/40 p-3.5 mb-3.5">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <div class="font-mono text-xs font-bold text-purple-100">snet-agents <span class="font-normal text-purple-300">10.0.3.0/24</span></div>
+                  <div class="text-[10px] text-purple-300/90">Delegated: <span class="font-mono">Microsoft.App/environments</span></div>
+                </div>
+                <span class="px-2 py-0.5 rounded-md bg-purple-500/20 border border-purple-500/40 text-[10px] font-semibold text-purple-200">Delegated</span>
+              </div>
+              <!-- VNet-Injected Capability Host Endpoint inside snet-agents -->
+              <div id="node-agent-injection" data-node="agent_host" class="arch-node rounded-lg bg-[#111827] border border-purple-500/50 p-2.5">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-7 h-7 rounded-md bg-purple-600/30 border border-purple-400/50 text-purple-300 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-[11px] font-bold text-slate-100">VNet-Injected Agent Compute</div>
+                    <div class="font-mono text-[10px] text-purple-300 truncate">capabilityHosts/default (azapi_resource)</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- FUTURE SUBNET 4: snet-apim (HIDDEN BY DEFAULT) -->
+            <div id="node-snet-apim" data-node="apim" class="hidden arch-node rounded-xl bg-amber-950/25 border-2 border-dashed border-amber-500/50 p-3.5">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <div class="font-mono text-xs font-bold text-amber-200">snet-apim <span class="font-normal text-amber-400">10.0.4.0/24</span></div>
+                  <div class="text-[10px] text-amber-300/90">Azure API Management (GenAI Gateway)</div>
+                </div>
+                <span class="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-[10px] font-bold text-amber-300">Future</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 mt-2">
+                <span class="px-2 py-1 rounded bg-[#111827] border border-amber-500/30 text-[10px] font-medium text-amber-200 text-center">Identity Brokering</span>
+                <span class="px-2 py-1 rounded bg-[#111827] border border-amber-500/30 text-[10px] font-medium text-amber-200 text-center">Token Rate Limiting</span>
+                <span class="px-2 py-1 rounded bg-[#111827] border border-amber-500/30 text-[10px] font-medium text-amber-200 text-center">Semantic Caching</span>
+                <span class="px-2 py-1 rounded bg-[#111827] border border-amber-500/30 text-[10px] font-medium text-amber-200 text-center">Centralized Auditing</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- PRIVATE DNS ZONES CONTAINER -->
+          <div id="node-dns" data-node="dns_zones" class="arch-node rounded-2xl border border-slate-700/80 bg-[#111827] p-4 shadow-lg shadow-black/30">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-slate-800 border border-slate-700 text-sky-400 flex items-center justify-center">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
+                </div>
+                <div>
+                  <div class="text-xs font-bold text-slate-100">Private DNS Zones</div>
+                  <div class="text-[10px] text-slate-400">All 6 zones linked to vnet-landingzone-dev</div>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-500/30 text-[10px] font-semibold text-sky-300">VNet-Linked</span>
+            </div>
+            <div class="grid grid-cols-1 gap-1.5 font-mono text-[10.5px] text-slate-300">
+              <div class="px-2.5 py-1 rounded-md bg-[#1e293b]/70 border border-slate-800">privatelink.dfs.core.windows.net</div>
+              <div class="px-2.5 py-1 rounded-md bg-[#1e293b]/70 border border-slate-800">privatelink.vaultcore.azure.net</div>
+              <div class="px-2.5 py-1 rounded-md bg-[#1e293b]/70 border border-slate-800">privatelink.openai.azure.com</div>
+              <div class="px-2.5 py-1 rounded-md bg-[#1e293b]/70 border border-slate-800">privatelink.search.windows.net</div>
+              <div class="px-2.5 py-1 rounded-md bg-[#1e293b]/70 border border-slate-800">privatelink.services.ai.azure.com</div>
+              <div class="px-2.5 py-1 rounded-md bg-[#1e293b]/70 border border-slate-800">privatelink.documents.azure.com</div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- ==================== RIGHT ZONE: ZERO-TRUST PAAS SERVICES ==================== -->
+        <div class="col-span-7 flex flex-col gap-6">
+
+          <!-- LAYER 1: FOUNDATION & DATA LAYER -->
+          <div class="rounded-2xl border border-slate-800 bg-[#0f172a]/80 p-4 shadow-xl shadow-black/30">
+            <div class="flex items-center justify-between mb-3.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Foundation &amp; Data Layer</span>
+              <span class="text-[10px] font-medium text-slate-400">Zero-Trust Storage, Secrets &amp; Managed VNet ETL</span>
+            </div>
+            <div class="grid grid-cols-2 gap-4 mb-4">
+              <!-- ADLS Gen2 -->
+              <div id="node-adls" data-node="adls" class="arch-node rounded-xl bg-[#111827] border border-slate-700/80 p-3.5">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-lg bg-blue-500/20 border border-blue-500/40 text-blue-300 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-slate-100">ADLS Gen2 (Data Lake)</div>
+                    <div class="text-[10px] text-slate-400">Private Endpoint Only • Storage Blob Data Contributor</div>
+                  </div>
+                </div>
+                <div class="mt-2.5 flex flex-wrap gap-1.5">
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-semibold text-emerald-300">🔒 Public Access: Disabled</span>
+                </div>
+              </div>
+
+              <!-- Azure Key Vault -->
+              <div id="node-kv" data-node="kv" class="arch-node rounded-xl bg-[#111827] border border-slate-700/80 p-3.5">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-lg bg-blue-500/20 border border-blue-500/40 text-blue-300 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-slate-100">Azure Key Vault</div>
+                    <div class="text-[10px] text-slate-400">Private Endpoint Only • RBAC Authorization</div>
+                  </div>
+                </div>
+                <div class="mt-2.5 flex flex-wrap gap-1.5">
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-semibold text-emerald-300">🔒 Public Access: Disabled</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Azure Data Factory -->
+            <div id="node-adf" data-node="adf" class="arch-node rounded-xl bg-[#111827] border border-cyan-500/30 p-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                  </div>
+                  <div>
+                    <div class="text-xs font-bold text-slate-100">Azure Data Factory (Managed VNet)</div>
+                    <div class="text-[10px] text-slate-400">Managed Private Endpoints to ADLS &amp; Key Vault • Zero Public Exposure</div>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-semibold text-emerald-300">🔒 Public Access: Disabled</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- LAYER 2: ENTERPRISE AI & GUARDRAILS LAYER -->
+          <div class="rounded-2xl border border-slate-800 bg-[#0f172a]/80 p-4 shadow-xl shadow-black/30">
+            <div class="flex items-center justify-between mb-3.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-400">Enterprise AI &amp; Guardrails Layer</span>
+              <span class="text-[10px] font-medium text-slate-400">Private LLM Inference, RAG &amp; Responsible AI</span>
+            </div>
+            <div class="grid grid-cols-2 gap-4 mb-3.5">
+              <!-- Azure OpenAI -->
+              <div id="node-openai" data-node="openai" class="arch-node rounded-xl bg-[#111827] border border-indigo-500/35 p-3.5">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-slate-100">Azure OpenAI (gpt-4o)</div>
+                    <div class="text-[10px] text-slate-400">Private Endpoint • Entra ID RBAC</div>
+                  </div>
+                </div>
+                <div class="mt-2.5 flex flex-wrap gap-1.5">
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-semibold text-emerald-300">🔒 Public Access: Disabled</span>
+                </div>
+              </div>
+
+              <!-- Azure AI Search -->
+              <div id="node-search" data-node="search" class="arch-node rounded-xl bg-[#111827] border border-indigo-500/35 p-3.5">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-slate-100">Azure AI Search</div>
+                    <div class="text-[10px] text-slate-400">Private Endpoint • Enterprise RAG over ADLS</div>
+                  </div>
+                </div>
+                <div class="mt-2.5 flex flex-wrap gap-1.5">
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-semibold text-emerald-300">🔒 Public Access: Disabled</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Azure AI Content Safety & Prompt Shields -->
+            <div id="node-guardrails" data-node="guardrails" class="arch-node rounded-xl bg-[#111827] border border-rose-500/35 p-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                </div>
+                <div>
+                  <div class="text-xs font-bold text-slate-100">Azure AI Content Safety &amp; Prompt Shields</div>
+                  <div class="text-[10px] text-slate-400">Inline Responsible AI guardrails paired with Azure OpenAI &amp; Foundry</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-[10px] font-semibold text-rose-300">Blocks Jailbreaks</span>
+                <span class="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-[10px] font-semibold text-rose-300">Indirect Prompt Injection</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- LAYER 3: AUTONOMOUS AGENTIC LAYER -->
+          <div class="rounded-2xl border border-purple-500/35 bg-[#0f172a]/85 p-4 shadow-xl shadow-black/30">
+            <div class="flex items-center justify-between mb-3.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-purple-400">Autonomous Agentic Layer</span>
+              <span class="text-[10px] font-medium text-slate-400">VNet-Injected Agents &amp; Persistent Memory</span>
+            </div>
+            <div class="grid grid-cols-2 gap-4 mb-3.5">
+              <!-- Azure AI Foundry Hub -->
+              <div id="node-foundry" data-node="foundry" class="arch-node rounded-xl bg-[#111827] border border-purple-500/40 p-3.5">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-300 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-slate-100">Azure AI Foundry Hub</div>
+                    <div class="font-mono text-[10px] text-purple-300 truncate">aif-enterprise-dev-01</div>
+                  </div>
+                </div>
+                <div class="mt-2 text-[10px] text-slate-400">AIServices S0 • Custom Subdomain • System-Assigned MI</div>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-semibold text-emerald-300">🔒 Public Access: Disabled</span>
+                </div>
+              </div>
+
+              <!-- Azure Cosmos DB -->
+              <div id="node-cosmos" data-node="cosmos" class="arch-node rounded-xl bg-[#111827] border border-purple-500/40 p-3.5">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-300 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-slate-100">Azure Cosmos DB</div>
+                    <div class="font-mono text-[10px] text-purple-300 truncate">cosmos-agent-dev-5740</div>
+                  </div>
+                </div>
+                <div class="mt-2 text-[10px] text-slate-400">Agent State &amp; Memory • Local Auth Disabled • SQL RBAC</div>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-semibold text-emerald-300">🔒 Public Access: Disabled</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Agent Capability Host Card -->
+            <div id="node-cap-host" data-node="agent_host" class="arch-node rounded-xl bg-[#111827] border border-purple-500/40 p-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-300 flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                </div>
+                <div>
+                  <div class="text-xs font-bold text-slate-100">Agent Capability Host (<span class="font-mono text-purple-300">default</span>)</div>
+                  <div class="font-mono text-[10px] text-slate-400">Microsoft.CognitiveServices/accounts/capabilityHosts@2025-04-01-preview</div>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded bg-purple-500/15 border border-purple-500/30 text-[10px] font-semibold text-purple-200">VNet-Injected → snet-agents</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ==================== COMPACT ARROW LEGEND BAR ==================== -->
+      <footer class="mt-7 rounded-xl bg-[#111827] border border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-4 relative z-10 shadow-lg shadow-black/30">
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-slate-300">
+          <span class="font-bold text-slate-100 uppercase tracking-wider text-[11px]">Legend:</span>
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-0.5 bg-blue-500 inline-block relative"><span class="absolute -right-1 -top-1.5 text-blue-400 text-[9px]">▶</span></span>
+            <span>Private Link / Private Endpoint</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-0 border-t-2 border-dashed border-purple-500 inline-block relative"><span class="absolute -right-1 -top-2 text-purple-400 text-[9px]">▶</span></span>
+            <span>VNet Injection (AzAPI)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-0 border-t-2 border-dotted border-emerald-500 inline-block relative"><span class="absolute -right-1 -top-2 text-emerald-400 text-[9px]">▶</span></span>
+            <span>Managed Identity / RBAC</span>
+          </div>
+          <div id="legend-apim" class="hidden items-center gap-2">
+            <span class="w-7 h-0 border-t-2 border-dashed border-amber-500 inline-block relative"><span class="absolute -right-1 -top-2 text-amber-400 text-[9px]">▶</span></span>
+            <span class="text-amber-300">Future APIM GenAI Gateway Flow</span>
+          </div>
+        </div>
+        <div class="text-[11px] text-slate-400">
+          Hover any card to trace paths • Click any card to inspect Terraform &amp; RBAC
+        </div>
+      </footer>
+
+    </div>
+  </main>
+
+  <!-- ==================== SLIDE-IN INSPECTOR PANEL ==================== -->
+  <aside id="inspector-drawer" class="closed fixed top-[65px] right-0 bottom-0 w-full sm:w-[390px] bg-[#0f172a] border-l border-slate-800 z-50 flex flex-col shadow-2xl shadow-black/70">
+    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-[#111827]">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-200">Component Inspector</h2>
+      </div>
+      <button id="btn-close-inspector" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition" aria-label="Close Inspector">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="inspector-content" class="p-5 flex-1 overflow-y-auto space-y-4"></div>
+  </aside>
+
+  <!-- ==================== VANILLA JS: DYNAMIC SVG ARROWS & INSPECTOR ==================== -->
+  <script>
+    /**
+     * Component Metadata Registry for the Slide-In Inspector
+     */
+    const COMPONENT_DATA = {
+      clients: {
+        name: "Enterprise Client Apps & Users",
+        badge: "Future Gateway Ingress",
+        badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/40",
+        module: "External / Enterprise Consumers",
+        resource: "Microsoft Entra ID Enterprise Applications",
+        network: "Connects exclusively to Azure APIM (snet-apim). Zero direct network or RBAC access to AI Foundry or Azure OpenAI.",
+        security: "Authenticates via OAuth2 / Entra ID tokens validated at the APIM GenAI Gateway."
+      },
+      apim: {
+        name: "Azure API Management (GenAI Gateway)",
+        badge: "Future Enhancement",
+        badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/40",
+        module: "modules/apim_gateway (Planned)",
+        resource: "azurerm_api_management (snet-apim • 10.0.4.0/24)",
+        network: "Deployed inside dedicated VNet subnet snet-apim. Routes traffic privately to AI Foundry & Azure OpenAI over Private Link.",
+        security: "Identity Brokering (Managed Identity backend auth), Token-Aware Rate Limiting, Semantic Caching, and Centralized Auditing."
+      },
+      vnet: {
+        name: "Core Virtual Network (vnet-landingzone-dev)",
+        badge: "Core Networking",
+        badgeClass: "bg-blue-500/20 text-blue-300 border-blue-500/40",
+        module: "modules/networking",
+        resource: "azurerm_virtual_network (10.0.0.0/16)",
+        network: "Zero-trust private network boundary in eastus2 hosting snet-endpoints, snet-compute, delegated snet-agents, and future snet-apim.",
+        security: "Linked to 6 Private DNS Zones so all PaaS traffic resolves to private IPs on the Microsoft backbone."
+      },
+      snet_endpoints: {
+        name: "Private Endpoints Subnet (snet-endpoints)",
+        badge: "Core Networking",
+        badgeClass: "bg-blue-500/20 text-blue-300 border-blue-500/40",
+        module: "modules/networking",
+        resource: "azurerm_subnet (10.0.1.0/24)",
+        network: "Hosts all 6 Private Endpoints (pe-adls, pe-kv, pe-openai, pe-search, pe-foundry, pe-cosmos-agent) with private IP addresses.",
+        security: "Integrated with Private DNS Zone Groups for automated private A-record registration."
+      },
+      snet_compute: {
+        name: "Compute & Integration Runtimes (snet-compute)",
+        badge: "Core Networking",
+        badgeClass: "bg-blue-500/20 text-blue-300 border-blue-500/40",
+        module: "modules/networking",
+        resource: "azurerm_subnet (10.0.2.0/24)",
+        network: "Isolated private subnet for self-hosted integration runtimes, private build agents, or administrative compute.",
+        security: "No public IP exposure; resolves all PaaS services privately via VNet-linked Private DNS."
+      },
+      snet_agents: {
+        name: "AI Agents Delegated Subnet (snet-agents)",
+        badge: "Agentic Compute",
+        badgeClass: "bg-purple-500/20 text-purple-300 border-purple-500/40",
+        module: "modules/networking",
+        resource: "azurerm_subnet (10.0.3.0/24)",
+        network: "Delegated to Microsoft.App/environments to host VNet-injected Azure AI Foundry Agent Capability Host compute.",
+        security: "Requires Microsoft.App and Microsoft.ContainerService providers registered; keeps all agent execution inside the VNet."
+      },
+      dns_zones: {
+        name: "Private DNS Zones (6 VNet-Linked Zones)",
+        badge: "Private DNS",
+        badgeClass: "bg-sky-500/20 text-sky-300 border-sky-500/40",
+        module: "modules/networking",
+        resource: "azurerm_private_dns_zone + virtual_network_link",
+        network: "Resolves DFS (ADLS), Key Vault, OpenAI, AI Search, AI Foundry, and Cosmos DB FQDNs to private IPs in snet-endpoints.",
+        security: "Prevents public DNS resolution and guarantees all service-to-service traffic remains private."
+      },
+      pe_adls: { name: "Private Endpoint: pe-adls", badge: "Private Link", badgeClass: "bg-blue-500/20 text-blue-300 border-blue-500/40", module: "modules/data_lake", resource: "azurerm_private_endpoint (dfs)", network: "Connects snet-endpoints privately to ADLS Gen2.", security: "Registered in privatelink.dfs.core.windows.net." },
+      pe_kv: { name: "Private Endpoint: pe-kv", badge: "Private Link", badgeClass: "bg-blue-500/20 text-blue-300 border-blue-500/40", module: "modules/key_vault", resource: "azurerm_private_endpoint (vault)", network: "Connects snet-endpoints privately to Azure Key Vault.", security: "Registered in privatelink.vaultcore.azure.net." },
+      pe_openai: { name: "Private Endpoint: pe-openai", badge: "Private Link", badgeClass: "bg-indigo-500/20 text-indigo-300 border-indigo-500/40", module: "modules/openai", resource: "azurerm_private_endpoint (account)", network: "Connects snet-endpoints privately to Azure OpenAI.", security: "Registered in privatelink.openai.azure.com." },
+      pe_search: { name: "Private Endpoint: pe-search", badge: "Private Link", badgeClass: "bg-indigo-500/20 text-indigo-300 border-indigo-500/40", module: "modules/ai_search", resource: "azurerm_private_endpoint (searchService)", network: "Connects snet-endpoints privately to Azure AI Search.", security: "Registered in privatelink.search.windows.net." },
+      pe_foundry: { name: "Private Endpoint: pe-foundry", badge: "Private Link", badgeClass: "bg-purple-500/20 text-purple-300 border-purple-500/40", module: "modules/ai_agents", resource: "azurerm_private_endpoint (account)", network: "Connects snet-endpoints privately to Azure AI Foundry Hub.", security: "Registered in privatelink.services.ai.azure.com (requires custom_subdomain_name)." },
+      pe_cosmos_agent: { name: "Private Endpoint: pe-cosmos-agent", badge: "Private Link", badgeClass: "bg-purple-500/20 text-purple-300 border-purple-500/40", module: "modules/ai_agents", resource: "azurerm_private_endpoint (Sql)", network: "Connects snet-endpoints privately to Azure Cosmos DB.", security: "Registered in privatelink.documents.azure.com." },
+      adls: {
+        name: "ADLS Gen2 (Data Lake)",
+        badge: "Foundation & Data",
+        badgeClass: "bg-sky-500/20 text-sky-300 border-sky-500/40",
+        module: "modules/data_lake",
+        resource: "azurerm_storage_account (is_hns_enabled = true)",
+        network: "Public Network Access: Disabled. Accessed exclusively via pe-adls and ADF Managed Private Endpoint.",
+        security: "Storage Blob Data Contributor RBAC assigned to AI Foundry Managed Identity and least-privilege RBAC for ADF & AI Search."
+      },
+      kv: {
+        name: "Azure Key Vault",
+        badge: "Foundation & Data",
+        badgeClass: "bg-sky-500/20 text-sky-300 border-sky-500/40",
+        module: "modules/key_vault",
+        resource: "azurerm_key_vault",
+        network: "Public Network Access: Disabled. Accessed exclusively via pe-kv and ADF Managed Private Endpoint.",
+        security: "Azure RBAC authorization enabled (no legacy access policies). Managed Identity authentication only."
+      },
+      adf: {
+        name: "Azure Data Factory (Managed VNet)",
+        badge: "Data Integration",
+        badgeClass: "bg-cyan-500/20 text-cyan-300 border-cyan-500/40",
+        module: "modules/data_factory",
+        resource: "azurerm_data_factory + managed_private_endpoint",
+        network: "Public Network Access: Disabled. Runs inside a Managed VNet with Managed Private Endpoints to ADLS Gen2 & Key Vault.",
+        security: "System-Assigned Managed Identity with strictly scoped least-privilege RBAC; zero public exposure."
+      },
+      openai: {
+        name: "Azure OpenAI (gpt-4o)",
+        badge: "Enterprise AI",
+        badgeClass: "bg-indigo-500/20 text-indigo-300 border-indigo-500/40",
+        module: "modules/openai",
+        resource: "azurerm_cognitive_account (kind = OpenAI)",
+        network: "Public Network Access: Disabled. Accessed privately via pe-openai.",
+        security: "Entra ID RBAC authentication; protected inline by Azure AI Content Safety & Prompt Shields."
+      },
+      search: {
+        name: "Azure AI Search",
+        badge: "Enterprise AI",
+        badgeClass: "bg-indigo-500/20 text-indigo-300 border-indigo-500/40",
+        module: "modules/ai_search",
+        resource: "azurerm_search_service",
+        network: "Public Network Access: Disabled. Accessed privately via pe-search.",
+        security: "Enterprise RAG vector & hybrid indexing over ADLS Gen2 using Managed Identity."
+      },
+      guardrails: {
+        name: "Azure AI Content Safety & Prompt Shields",
+        badge: "Responsible AI Guardrails",
+        badgeClass: "bg-rose-500/20 text-rose-300 border-rose-500/40",
+        module: "modules/openai (RAI Policies)",
+        resource: "Content Filtering & Prompt Shields",
+        network: "Enforced at the Azure AI infrastructure layer across OpenAI and Foundry model deployments.",
+        security: "Actively blocks direct jailbreak attempts and indirect prompt injection attacks."
+      },
+      foundry: {
+        name: "Azure AI Foundry Hub (aif-enterprise-dev-01)",
+        badge: "Autonomous Agents",
+        badgeClass: "bg-purple-500/20 text-purple-300 border-purple-500/40",
+        module: "modules/ai_agents",
+        resource: "azurerm_cognitive_account (kind = AIServices, sku = S0)",
+        network: "Public Network Access: Disabled. Custom subdomain set. Accessed via pe-foundry; injects Agent Host into snet-agents.",
+        security: "System-Assigned Managed Identity granted Storage Blob Data Contributor (ADLS) and Cosmos DB Built-in Data Contributor."
+      },
+      agent_host: {
+        name: "Agent Capability Host (default)",
+        badge: "VNet Injection (AzAPI)",
+        badgeClass: "bg-purple-500/20 text-purple-300 border-purple-500/40",
+        module: "modules/ai_agents",
+        resource: "azapi_resource (Microsoft.CognitiveServices/accounts/capabilityHosts@2025-04-01-preview)",
+        network: "VNet-injected into snet-agents (10.0.3.0/24) via customerSubnet property in eastus2.",
+        security: "Singleton resource named 'default'; executes autonomous agent workflows privately inside the VNet."
+      },
+      cosmos: {
+        name: "Azure Cosmos DB (cosmos-agent-dev-5740)",
+        badge: "Agent Memory",
+        badgeClass: "bg-purple-500/20 text-purple-300 border-purple-500/40",
+        module: "modules/ai_agents",
+        resource: "azurerm_cosmosdb_account (GlobalDocumentDB)",
+        network: "Public Network Access: Disabled. Accessed privately via pe-cosmos-agent.",
+        security: "local_authentication_enabled = false (keys disabled). Uses SQL Data Plane RBAC (00000000-0000-0000-0000-000000000002)."
+      }
+    };
+
+    /**
+     * Dynamic Arrow Definitions
+     * type: 'private' (blue solid) | 'vnet' (purple dashed) | 'rbac' (emerald dotted) | 'apim' (amber dashed)
+     */
+    const ARROWS = [
+      // Private Link / Private Endpoint Arrows (Blue Solid)
+      { from: "pe-adls", to: "node-adls", fromSide: "right", toSide: "left", type: "private" },
+      { from: "pe-kv", to: "node-kv", fromSide: "right", toSide: "top", type: "private", curveOffset: -18 },
+      { from: "pe-openai", to: "node-openai", fromSide: "right", toSide: "left", type: "private" },
+      { from: "pe-search", to: "node-search", fromSide: "right", toSide: "top", type: "private", curveOffset: -16 },
+      { from: "pe-foundry", to: "node-foundry", fromSide: "right", toSide: "left", type: "private" },
+      { from: "pe-cosmos-agent", to: "node-cosmos", fromSide: "right", toSide: "bottom", type: "private", curveOffset: 24 },
+
+      // VNet Injection Arrow (Purple Dashed)
+      { from: "node-cap-host", to: "node-agent-injection", fromSide: "left", toSide: "right", type: "vnet", label: "VNet Injection (AzAPI)" },
+
+      // Managed Identity / RBAC Arrows (Emerald Dotted)
+      { from: "node-adf", to: "node-adls", fromSide: "top", toSide: "bottom", type: "rbac", label: "Managed PE + MI", shiftX: -85 },
+      { from: "node-adf", to: "node-kv", fromSide: "top", toSide: "bottom", type: "rbac", label: "Managed PE + MI", shiftX: 85 },
+      { from: "node-search", to: "node-adls", fromSide: "right", toSide: "right", type: "rbac", label: "RAG Index (MI)", outerRight: 18 },
+      { from: "node-foundry", to: "node-cosmos", fromSide: "right", toSide: "left", type: "rbac", label: "SQL Data RBAC" },
+      { from: "node-foundry", to: "node-adls", fromSide: "right", toSide: "right", type: "rbac", label: "Blob Contributor", outerRight: 42 },
+
+      // Future APIM GenAI Gateway Flow (Amber Dashed - only when toggled ON)
+      { from: "node-clients", to: "node-snet-apim", fromSide: "left", toSide: "left", type: "apim", future: true, label: "OAuth2 / Entra ID", outerLeft: 24 },
+      { from: "node-snet-apim", to: "node-openai", fromSide: "right", toSide: "left", type: "apim", future: true, label: "APIM Gateway (MI)", curveOffset: -20 },
+      { from: "node-snet-apim", to: "node-foundry", fromSide: "right", toSide: "left", type: "apim", future: true, label: "Private AI Gateway", curveOffset: 20 }
+    ];
+
+    // State
+    let showApim = false;
+
+    // DOM Elements
+    const diagramContainer = document.getElementById("diagram-container");
+    const arrowsLayer = document.getElementById("arrows-layer");
+    const labelsLayer = document.getElementById("labels-layer");
+    const toggleApim = document.getElementById("toggle-apim");
+    const futureClientZone = document.getElementById("future-client-zone");
+    const futureApimSubnet = document.getElementById("node-snet-apim");
+    const legendApim = document.getElementById("legend-apim");
+    const inspectorDrawer = document.getElementById("inspector-drawer");
+    const inspectorContent = document.getElementById("inspector-content");
+    const btnCloseInspector = document.getElementById("btn-close-inspector");
+
+    /**
+     * Calculate anchor coordinates relative to #diagram-container
+     */
+    function getAnchor(el, side, shiftX = 0) {
+      const containerRect = diagramContainer.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      const x = rect.left - containerRect.left;
+      const y = rect.top - containerRect.top;
+
+      switch (side) {
+        case "left":   return { x: x, y: y + rect.height / 2 };
+        case "right":  return { x: x + rect.width, y: y + rect.height / 2 };
+        case "top":    return { x: x + rect.width / 2 + shiftX, y: y };
+        case "bottom": return { x: x + rect.width / 2 + shiftX, y: y + rect.height };
+        default:       return { x: x + rect.width / 2, y: y + rect.height / 2 };
+      }
+    }
+
+    /**
+     * Render all dynamic SVG arrows and crisp pill labels
+     */
+    function drawArrows() {
+      arrowsLayer.innerHTML = "";
+      labelsLayer.innerHTML = "";
+
+      const styleMap = {
+        private: { stroke: "#3b82f6", width: 2, dash: "", marker: "url(#arrow-blue)", labelBg: "#0f172a", labelBorder: "#3b82f6", labelText: "#93c5fd" },
+        vnet:    { stroke: "#a855f7", width: 2.2, dash: "6,4", marker: "url(#arrow-purple)", labelBg: "#1e1b4b", labelBorder: "#a855f7", labelText: "#d8b4fe" },
+        rbac:    { stroke: "#10b981", width: 2, dash: "3,4", marker: "url(#arrow-emerald)", labelBg: "#022c22", labelBorder: "#10b981", labelText: "#6ee7b7" },
+        apim:    { stroke: "#f59e0b", width: 2.4, dash: "6,4", marker: "url(#arrow-amber)", labelBg: "#451a03", labelBorder: "#f59e0b", labelText: "#fcd34d" }
+      };
+
+      ARROWS.forEach(arr => {
+        if (arr.future && !showApim) return;
+
+        const fromEl = document.getElementById(arr.from);
+        const toEl = document.getElementById(arr.to);
+        if (!fromEl || !toEl) return;
+
+        const p1 = getAnchor(fromEl, arr.fromSide, arr.shiftX || 0);
+        const p2 = getAnchor(toEl, arr.toSide, arr.shiftX || 0);
+        const st = styleMap[arr.type];
+
+        let d = "";
+        let labelX = (p1.x + p2.x) / 2;
+        let labelY = (p1.y + p2.y) / 2;
+
+        if (arr.outerRight) {
+          const maxRight = Math.max(p1.x, p2.x) + arr.outerRight;
+          d = `M ${p1.x} ${p1.y} C ${maxRight} ${p1.y}, ${maxRight} ${p2.y}, ${p2.x} ${p2.y}`;
+          labelX = maxRight - 4;
+          labelY = (p1.y + p2.y) / 2;
+        } else if (arr.outerLeft) {
+          const minLeft = Math.min(p1.x, p2.x) - arr.outerLeft;
+          d = `M ${p1.x} ${p1.y} C ${minLeft} ${p1.y}, ${minLeft} ${p2.y}, ${p2.x} ${p2.y}`;
+          labelX = minLeft + 4;
+          labelY = (p1.y + p2.y) / 2;
+        } else if (arr.fromSide === "right" && arr.toSide === "left") {
+          const dx = Math.max(38, Math.abs(p2.x - p1.x) * 0.45);
+          const off = arr.curveOffset || 0;
+          d = `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y + off}, ${p2.x - dx} ${p2.y + off}, ${p2.x} ${p2.y}`;
+          labelY = (p1.y + p2.y) / 2 + off * 0.45;
+        } else if (arr.fromSide === "left" && arr.toSide === "right") {
+          const dx = Math.max(40, Math.abs(p1.x - p2.x) * 0.45);
+          d = `M ${p1.x} ${p1.y} C ${p1.x - dx} ${p1.y}, ${p2.x + dx} ${p2.y}, ${p2.x} ${p2.y}`;
+          labelY = (p1.y + p2.y) / 2 - 12;
+        } else if (arr.fromSide === "top" && arr.toSide === "bottom") {
+          const dy = Math.max(24, Math.abs(p1.y - p2.y) * 0.5);
+          d = `M ${p1.x} ${p1.y} C ${p1.x} ${p1.y - dy}, ${p2.x} ${p2.y + dy}, ${p2.x} ${p2.y}`;
+        } else {
+          const off = arr.curveOffset || 0;
+          const midX = p1.x + (p2.x - p1.x) * 0.55;
+          d = `M ${p1.x} ${p1.y} C ${midX} ${p1.y}, ${p2.x} ${p2.y + off}, ${p2.x} ${p2.y}`;
+        }
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", d);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", st.stroke);
+        path.setAttribute("stroke-width", st.width);
+        path.setAttribute("data-from", arr.from);
+        path.setAttribute("data-to", arr.to);
+        path.setAttribute("data-base-width", st.width);
+        if (st.dash) path.setAttribute("stroke-dasharray", st.dash);
+        path.setAttribute("marker-end", st.marker);
+        path.setAttribute("class", "arrow-path");
+        arrowsLayer.appendChild(path);
+
+        if (arr.label) {
+          const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          g.setAttribute("class", "arrow-label-group");
+          g.setAttribute("data-from", arr.from);
+          g.setAttribute("data-to", arr.to);
+
+          const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          text.setAttribute("x", labelX);
+          text.setAttribute("y", labelY);
+          text.setAttribute("text-anchor", "middle");
+          text.setAttribute("dominant-baseline", "central");
+          text.setAttribute("font-size", "9.5");
+          text.setAttribute("font-weight", "600");
+          text.setAttribute("fill", st.labelText);
+          text.textContent = arr.label;
+
+          labelsLayer.appendChild(g);
+          g.appendChild(text);
+
+          const bbox = text.getBBox();
+          const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          rect.setAttribute("x", bbox.x - 6);
+          rect.setAttribute("y", bbox.y - 2.5);
+          rect.setAttribute("width", bbox.width + 12);
+          rect.setAttribute("height", bbox.height + 5);
+          rect.setAttribute("rx", "5");
+          rect.setAttribute("fill", st.labelBg);
+          rect.setAttribute("stroke", st.labelBorder);
+          rect.setAttribute("stroke-width", "1");
+
+          g.insertBefore(rect, text);
+        }
+      });
+    }
+
+    /**
+     * Highlight connected arrows on node hover
+     */
+    function highlightConnectedArrows(domId) {
+      if (!domId) {
+        document.querySelectorAll(".arrow-path").forEach(p => {
+          p.style.opacity = "1";
+          p.setAttribute("stroke-width", p.getAttribute("data-base-width"));
+        });
+        document.querySelectorAll(".arrow-label-group").forEach(g => {
+          g.style.opacity = "1";
+        });
+        return;
+      }
+
+      document.querySelectorAll(".arrow-path").forEach(p => {
+        const isConnected = p.getAttribute("data-from") === domId || p.getAttribute("data-to") === domId;
+        p.style.opacity = isConnected ? "1" : "0.14";
+        p.setAttribute("stroke-width", isConnected ? parseFloat(p.getAttribute("data-base-width")) + 1.3 : p.getAttribute("data-base-width"));
+      });
+
+      document.querySelectorAll(".arrow-label-group").forEach(g => {
+        const isConnected = g.getAttribute("data-from") === domId || g.getAttribute("data-to") === domId;
+        g.style.opacity = isConnected ? "1" : "0.14";
+      });
+    }
+
+    /**
+     * Open Slide-In Inspector Panel
+     */
+    function openInspector(nodeKey, element) {
+      const data = COMPONENT_DATA[nodeKey];
+      if (!data) return;
+
+      document.querySelectorAll(".arch-node").forEach(n => n.classList.remove("selected"));
+      if (element) element.classList.add("selected");
+
+      inspectorContent.innerHTML = `
+        <div class="space-y-4">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${data.badgeClass} mb-2">
+              ${data.badge}
+            </span>
+            <h3 class="text-base font-bold text-slate-50 leading-snug">${data.name}</h3>
+          </div>
+
+          <div class="rounded-xl bg-[#111827] border border-slate-800 p-3.5 space-y-2.5">
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Terraform Module</div>
+              <div class="font-mono text-xs font-semibold text-slate-200 mt-0.5">${data.module}</div>
+            </div>
+            <div class="pt-2.5 border-t border-slate-800">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Terraform Resource Type</div>
+              <div class="font-mono text-xs text-blue-400 mt-0.5 break-all">${data.resource}</div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Network Posture</div>
+            <p class="text-xs text-slate-300 leading-relaxed bg-emerald-500/10 border border-emerald-500/25 rounded-xl p-3">
+              ${data.network}
+            </p>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Security &amp; RBAC Details</div>
+            <p class="text-xs text-slate-300 leading-relaxed bg-[#111827] border border-slate-800 rounded-xl p-3">
+              ${data.security}
+            </p>
+          </div>
+        </div>
+      `;
+
+      inspectorDrawer.classList.remove("closed");
+    }
+
+    function closeInspector() {
+      inspectorDrawer.classList.add("closed");
+      document.querySelectorAll(".arch-node").forEach(n => n.classList.remove("selected"));
+    }
+
+    // Toggle Future APIM Gateway
+    toggleApim.addEventListener("change", (e) => {
+      showApim = e.target.checked;
+      futureClientZone.classList.toggle("hidden", !showApim);
+      futureApimSubnet.classList.toggle("hidden", !showApim);
+      legendApim.classList.toggle("hidden", !showApim);
+      legendApim.classList.toggle("flex", showApim);
+      setTimeout(drawArrows, 40);
+    });
+
+    // Attach click & hover listeners to all architecture nodes
+    document.querySelectorAll(".arch-node").forEach(node => {
+      node.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openInspector(node.dataset.node, node);
+      });
+      node.addEventListener("mouseenter", (e) => {
+        e.stopPropagation();
+        highlightConnectedArrows(node.id);
+      });
+      node.addEventListener("mouseleave", () => {
+        highlightConnectedArrows(null);
+      });
+    });
+
+    btnCloseInspector.addEventListener("click", closeInspector);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeInspector();
+    });
+
+    // Draw & recalculate arrows on load, resize, and horizontal scroll
+    window.addEventListener("load", () => {
+      drawArrows();
+      setTimeout(drawArrows, 150);
+    });
+    window.addEventListener("resize", drawArrows);
+    document.querySelector("main").addEventListener("scroll", drawArrows);
+  </script>
+</body>
+</html>
