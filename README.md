@@ -1,9 +1,9 @@
 This `README.md` documents the enterprise AI and Data infrastructure, establishing the secure networking and identity backbone required before deploying any data processing or AI models. Landing Zones create the underlying substrate for you to deploy applications. A Platform Landing Zone provides foundational Azure capabilities such as resource organization, governance, identity, networking, and management.
 
 **Project Overview**
-This repository (`azure-enterprise-ai-landing-zone`) contains the Terraform Infrastructure as Code (IaC) to deploy a production-grade, private Azure landing zone for Data & AI workloads. The project is deployed in three distinct phases (Quarters), progressing from a secure network foundation to data orchestration, and finally to an enterprise-grade AI platform.
+This repository (`azure-enterprise-ai-landing-zone`) contains the Terraform Infrastructure as Code (IaC) to deploy a production-grade, private Azure landing zone for Data & AI workloads. The project is deployed in three distinct phases, progressing from a secure network foundation to data orchestration, and finally to an enterprise-grade AI platform.
 
-**Architecture: Quarter 1 (Secure Foundation)**
+**Architecture: Secure Foundation**
 The environment is built using a modular Terraform structure, enforcing separation of concerns across networking, identity, and data storage.
 
 - **Networking (`modules/networking`)**
@@ -21,20 +21,20 @@ The environment is built using a modular Terraform structure, enforcing separati
   - Assigns a System-Assigned Managed Identity to the storage account to ßadhere to zero-trust architecture.
   - Forces all data traffic through a Private Endpoint connected to the VNet.
 
-**Architecture: Quarter 2 (Data Processing & Integration)**
-Quarter 2 focuses on creating a secure data orchestration engine capable of moving and processing data without exposing traffic to the public internet.
+**Architecture: Data Processing & Integration**
+Focuses on creating a secure data orchestration engine capable of moving and processing data without exposing traffic to the public internet.
 
 - **Azure Data Factory (ADF) (`modules/data_factory`)**
   - Deployed with a **Managed Virtual Network** to ensure the Azure Integration Runtime (compute engine) runs in an isolated, Microsoft-managed sandbox rather than the public internet.
   - Uses a **System-Assigned Managed Identity** for passwordless authentication.
 - **Secure Connectivity & Automation**
-  - Establishes a **Managed Private Endpoint** bridging the ADF Managed VNet directly to the Quarter 1 Data Lake.
+  - Establishes a **Managed Private Endpoint** bridging the ADF Managed VNet directly to the First phase Data Lake.
   - Utilizes a Terraform `local-exec` provisioner running an Azure CLI script to automatically locate and approve the pending Managed Private Endpoint connection upon deployment.
 - **Identity & Access**
   - Grants the ADF Managed Identity the `Storage Blob Data Contributor` RBAC role, adhering to the principle of least privilege for data-plane access.
 
-**Architecture: Quarter 3 (Enterprise AI Foundations)**
-Quarter 3 transforms the secure infrastructure into a production-ready AI platform. It introduces LLMs and vector search capabilities while strictly enforcing enterprise guardrails and network isolation.
+**Architecture: Enterprise AI Foundations**
+Transforms the secure infrastructure into a production-ready AI platform. It introduces LLMs and vector search capabilities while strictly enforcing enterprise guardrails and network isolation.
 
 - **AI & Search Services (`modules/ai_foundations`)**
   - **Azure OpenAI:** Deploys the modern `gpt-4o` (version `2024-11-20`) model with token capacity limits for cost control.
