@@ -86,10 +86,10 @@ This repository deploys a production-grade, **Zero-Trust Azure AI & Data Landing
 
 | Phase | Domain | Core Components | Security & Isolation Posture |
 | :--- | :--- | :--- | :--- |
-| **Q1** | **Secure Foundation** | Virtual Network (`10.0.0.0/16`), Dedicated Subnets, Private DNS Zones, ADLS Gen2, Azure Key Vault, Managed Identities | Public network access disabled on all storage/vaults; Private Link + Private DNS resolution (`privatelink.*`). |
-| **Q2** | **Data Processing & Integration** | Azure Data Factory (ADF) in a Managed VNet, Managed Private Endpoints | Zero public internet traversal for data movement; strictly scoped RBAC for ADLS Gen2 and Key Vault access. |
-| **Q3** | **Enterprise AI Foundations** | Azure OpenAI (`gpt-4o`), Azure AI Search, Azure AI Content Safety | Private Endpoints for OpenAI & Search; infrastructure-level Responsible AI (RAI) guardrails and Prompt Shields blocking jailbreaks and indirect prompt injections. |
-| **Q4** | **Autonomous Agentic Workflows** | Azure AI Foundry Hub (`azurerm_cognitive_account`), Agent Capability Host (`AzAPI`), Azure Cosmos DB (Agent Memory) | VNet-injected Agent compute via delegated `snet-agents` subnet (`Microsoft.App/environments`); Cosmos DB local authentication disabled; data-plane RBAC (`Cosmos DB Built-in Data Contributor`) and `Storage Blob Data Contributor` assigned to the Foundry Managed Identity. |
+| **1** | **Secure Foundation** | Virtual Network (`10.0.0.0/16`), Dedicated Subnets, Private DNS Zones, ADLS Gen2, Azure Key Vault, Managed Identities | Public network access disabled on all storage/vaults; Private Link + Private DNS resolution (`privatelink.*`). |
+| **2** | **Data Processing & Integration** | Azure Data Factory (ADF) in a Managed VNet, Managed Private Endpoints | Zero public internet traversal for data movement; strictly scoped RBAC for ADLS Gen2 and Key Vault access. |
+| **3** | **Enterprise AI Foundations** | Azure OpenAI (`gpt-4o`), Azure AI Search, Azure AI Content Safety | Private Endpoints for OpenAI & Search; infrastructure-level Responsible AI (RAI) guardrails and Prompt Shields blocking jailbreaks and indirect prompt injections. |
+| **4** | **Autonomous Agentic Workflows** | Azure AI Foundry Hub (`azurerm_cognitive_account`), Agent Capability Host (`AzAPI`), Azure Cosmos DB (Agent Memory) | VNet-injected Agent compute via delegated `snet-agents` subnet (`Microsoft.App/environments`); Cosmos DB local authentication disabled; data-plane RBAC (`Cosmos DB Built-in Data Contributor`) and `Storage Blob Data Contributor` assigned to the Foundry Managed Identity. |
 
 ---
 
